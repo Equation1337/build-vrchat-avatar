@@ -1,0 +1,4 @@
+interface:
+  display_name: "VRChat 角色建模与精修"
+  short_description: "从三视图制作赛璐璐角色，检查骨骼、面捕、清晰度与 VRChat 导入包"
+  default_prompt: "使用 $build-vrchat-avatar 按我确认的三视图建模，保留脸型、比例和花纹，交付站姿高模与通过回读检查的 VRChat PC 导入包。"
