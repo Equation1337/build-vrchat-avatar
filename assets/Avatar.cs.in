@@ -1,0 +1,265 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDKBase;
+
+namespace AvatarTools.Asset___ID__.Editor
+{
+    internal static class BuildAvatar
+    {
+        private const string Base = "Assets/__ID__/";
+        private const string File = Base + "__ID__.fbx";
+        private const string Texture = Base + "__ID__.png";
+        private const string Output = Base + "Generated";
+        private static readonly string[] Phones = { __PHONES__ };
+        private static readonly string[] Required = { __REQUIRED__ };
+        private static readonly Dictionary<string,string> Links = new Dictionary<string,string> {
+            __BONES__
+        };
+
+        private static HumanBone[] HumanMap()
+        {
+            var names = HumanTrait.BoneName.ToDictionary(n => n.Replace(" ", ""), n => n);
+            return Links.Select(pair => new HumanBone {
+                humanName = names[pair.Key], boneName = pair.Value,
+                limit = new HumanLimit { useDefaultValues = true }
+            }).ToArray();
+        }
+
+        private static Avatar ImportModel()
+        {
+            var imp = AssetImporter.GetAtPath(File) as ModelImporter;
+            if (imp == null) throw new InvalidOperationException("Missing " + File);
+            imp.importAnimation = false;
+            imp.globalScale = 1.0f;
+            imp.useFileScale = true;
+            imp.importBlendShapes = true;
+            imp.importBlendShapeNormals = ModelImporterNormals.None;
+            imp.importNormals = ModelImporterNormals.Import;
+            imp.meshCompression = ModelImporterMeshCompression.Off;
+            imp.weldVertices = false;
+            imp.optimizeGameObjects = false;
+            imp.isReadable = true;
+            imp.animationType = ModelImporterAnimationType.Human;
+            imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            var hd = imp.humanDescription;
+            hd.human = HumanMap();
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(File);
+            var hierarchy = source.GetComponentsInChildren<Transform>(true);
+            var allTransforms = hierarchy.Where(t => !t.GetComponent<Renderer>()).ToArray();
+            if (hd.skeleton == null || allTransforms.Any(t => !hd.skeleton.Any(x => x.name == t.name)))
+            {
+                hd.skeleton = allTransforms.Select(t => new SkeletonBone {
+                    name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale
+                }).ToArray();
+            }
+            hd.armStretch = hd.legStretch = .05f;
+            hd.upperArmTwist = hd.lowerArmTwist = .5f;
+            hd.upperLegTwist = hd.lowerLegTwist = .5f;
+            hd.feetSpacing = 0f;
+            hd.hasTranslationDoF = false;
+            imp.humanDescription = hd;
+            imp.SaveAndReimport();
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(File).OfType<Avatar>()
+                .FirstOrDefault(a => a.isValid && a.isHuman);
+            if (avatar == null)
+            {
+                Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(File);
+                throw new InvalidOperationException("Humanoid is invalid. Check Rig > Configure and the bone map in your profile.");
+            }
+            return avatar;
+        }
+
+        private static Material MakeMaterial()
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Texture);
+            importer.sRGBTexture = true;
+            importer.textureType = TextureImporterType.Default;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.mipmapEnabled = true;
+            importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+            importer.anisoLevel = 8;
+            importer.streamingMipmaps = false;
+            importer.compressionQuality = 100;
+            var pc = importer.GetPlatformTextureSettings("Standalone");
+            pc.name = "Standalone";
+            pc.overridden = true;
+            pc.maxTextureSize = __SIZE__;
+            pc.format = TextureImporterFormat.BC7;
+            pc.compressionQuality = 100;
+            importer.SetPlatformTextureSettings(pc);
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.maxTextureSize = __SIZE__;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(Texture);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Base + "__ID__Cel.shader");
+            if (!texture || !shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                throw new InvalidOperationException("Check __ID__Cel.shader and __ID__.png in a Windows Built-in Render Pipeline project.");
+            var mat = new Material(shader) { name = "__ID__ Cel", mainTexture = texture };
+            AssetDatabase.CreateAsset(mat, AssetDatabase.GenerateUniqueAssetPath(Output + "/__ID__ Cel.mat"));
+            return mat;
+        }
+
+        private static string Shape(Mesh mesh, string wanted)
+        {
+            for (int i=0; i<mesh.blendShapeCount; i++)
+            {
+                string n = mesh.GetBlendShapeName(i);
+                if (n == wanted || n.EndsWith("." + wanted, StringComparison.Ordinal)) return n;
+                if (wanted.StartsWith("vrc.", StringComparison.Ordinal) && n == wanted.Substring(4)) return n;
+            }
+            throw new InvalidOperationException("Missing facial blend shape " + wanted);
+        }
+
+        private static void Stand(GameObject root)
+        {
+            __STAND__
+        }
+
+        private static readonly Dictionary<string,string> Overrides = new Dictionary<string,string> {
+            __OVERRIDES__
+        };
+        static string Match(Mesh m, string key)
+        {
+            if (Overrides.TryGetValue(key,out var chosen))
+                return chosen.Length==0 ? "" : Shape(m,chosen);
+            var n = key.Replace("EyeClosed","eyeBlink").Replace("BrowLowerer","browDown").Replace("BrowPinch","browDown")
+                .Replace("MouthCornerPull","mouthSmile").Replace("MouthCornerSlant","mouthSmile")
+                .Replace("MouthSmile","mouthSmile").Replace("MouthSad","mouthFrown").Replace("MouthFrown","mouthFrown")
+                .Replace("MouthDimple","mouthDimple").Replace("MouthStretch","mouthStretch")
+                .Replace("MouthLipsToward","mouthClose").Replace("TongueOut","tongueOut");
+            if (key=="MouthClosed") n="mouthClose";
+            if (key.StartsWith("BrowInnerUp")) n="browInnerUp";
+            if (key.StartsWith("CheekPuff")) n="cheekPuff";
+            if (key.StartsWith("LipFunnel")) n="mouthFunnel";
+            if (key.StartsWith("LipPucker")) n="mouthPucker";
+            if (key.StartsWith("LipSuckUpper")) n="mouthRollUpper";
+            if (key.StartsWith("LipSuckLower")) n="mouthRollLower";
+            if (key.StartsWith("MouthUpperUp")) n=key;
+            if (key.StartsWith("MouthLowerDown")) n=key;
+            if (key.StartsWith("MouthPress")) n=key;
+            if (key=="MouthUpperLeft"||key=="MouthLowerLeft") n="mouthLeft";
+            if (key=="MouthUpperRight"||key=="MouthLowerRight") n="mouthRight";
+            if (key=="MouthRaiserUpper") n="mouthShrugUpper";
+            if (key=="MouthRaiserLower") n="mouthShrugLower";
+            for(int i=0;i<m.blendShapeCount;i++)
+            {
+                var item=m.GetBlendShapeName(i);
+                if (item.Equals(n,StringComparison.OrdinalIgnoreCase) || item.EndsWith("."+n,StringComparison.OrdinalIgnoreCase)) return item;
+            }
+            return "";
+        }
+        private static void Configure(GameObject root, SkinnedMeshRenderer face)
+        {
+            var d=root.AddComponent<VRCAvatarDescriptor>();
+            if(!root.GetComponent<VRC.Core.PipelineManager>())root.AddComponent<VRC.Core.PipelineManager>();
+            d.ViewPosition=__VIEW__;
+            var phones=Phones.Select(v=>Shape(face.sharedMesh,v)).ToArray();
+            // BEGIN TRACKING
+            d.enableEyeLook=true;
+            var eye=d.customEyeLookSettings;
+            eye.eyelidType=VRCAvatarDescriptor.EyelidType.FaceTracking;
+            eye.eyeGazeMode=VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.FaceTracking;
+            d.customEyeLookSettings=eye;
+            d.enableFaceTracking=true;
+            d.useAllTrackingKeys=true;
+            d.faceTrackingMeshes=new List<SkinnedMeshRenderer>{face};
+            d.lipSync=VRC_AvatarDescriptor.LipSyncStyle.VisemeBlendShapeFaceTracking;
+
+            int count=(int)VRCAvatarDescriptor.FaceTrackingKey.Max;
+            var names=new string[count];
+            for (int i=0;i<count;i++) names[i]=Match(face.sharedMesh,((VRCAvatarDescriptor.FaceTrackingKey)i).ToString());
+            var map=new VRCAvatarDescriptor.FaceTrackingBlendshapesSet();
+            map.setName="__ID__";
+            map.setWeight=1f;
+            map.faceTrackingBlendshapeNames=names;
+            map.faceTrackingBlendshapeMultipliers=Enumerable.Repeat(1f,count).ToArray();
+            map.visemeBlendshapeNames=phones;
+            map.visemeBlendshapeMultipliers=Enumerable.Repeat(1f,15).ToArray();
+            d.faceTrackingBlendshapesSetList=new List<VRCAvatarDescriptor.FaceTrackingBlendshapesSet>{map};
+            int bindings=names.Count(x=>!String.IsNullOrEmpty(x));
+            Debug.Log("__ID__ | Face tracking inputs mapped: "+bindings+" / "+count);
+            if (bindings<count)
+                Debug.LogWarning("Review unbound inputs: "+String.Join(", ",Enumerable.Range(0,count)
+                    .Where(i=>String.IsNullOrEmpty(names[i])).Select(i=>((VRCAvatarDescriptor.FaceTrackingKey)i).ToString())));
+            foreach (var duplicate in names.Where(n=>!String.IsNullOrEmpty(n)).GroupBy(n=>n).Where(g=>g.Count()>1))
+                Debug.LogWarning("Check shared expression: " + duplicate.Key);
+            foreach (var key in Overrides.Keys)
+                if (!Enum.IsDefined(typeof(VRCAvatarDescriptor.FaceTrackingKey),key))
+                    throw new InvalidOperationException("Unknown tracking key " + key);
+            if(bindings==0)throw new InvalidOperationException("Face mapping failed, check the SDK version.");
+            // END TRACKING
+            EditorUtility.SetDirty(d);
+        }
+        [MenuItem("Tools/__ID__/Build PC Avatar")]
+        private static void Build()
+        {
+            GameObject root = null;
+            try
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
+                    throw new InvalidOperationException("Exit Play Mode and wait for compilation to complete.");
+                if (!AssetDatabase.IsValidFolder(Output)) AssetDatabase.CreateFolder("Assets/__ID__", "Generated");
+                var avatar = ImportModel();
+                var material = MakeMaterial();
+                root = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(File));
+                root.name = "__ID__";
+                root.transform.position = Vector3.zero;
+                var rest = root.GetComponentsInChildren<Transform>(true).ToDictionary(t=>t.name,t=>t);
+                if(rest[Links["LeftUpperArm"]].position.x>rest[Links["RightUpperArm"]].position.x)
+                {
+                    foreach(Transform child in root.transform)child.RotateAround(root.transform.position,Vector3.up,180f);
+                }
+                var anim = root.GetComponent<Animator>() ?? root.AddComponent<Animator>();
+                anim.avatar = avatar;
+                anim.applyRootMotion = false;
+                var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var face = renderers.Single(r => r.name == __FACE__);
+                foreach (var required in Required) Shape(face.sharedMesh,required);
+                if (renderers.Any(r => !r.sharedMesh || r.sharedMesh.subMeshCount!=1))
+                    throw new InvalidOperationException("Only single-atlas skinned meshes are supported.");
+                foreach (var r in renderers)
+                {
+                    r.sharedMaterials = new[] { material };
+                    r.updateWhenOffscreen = false;
+                }
+                var bones = root.GetComponentsInChildren<Transform>(true);
+                foreach (var map in HumanMap())
+                    if (!bones.Any(b => b.name == map.boneName))
+                        throw new InvalidOperationException("Missing transform " + map.boneName);
+                float head=bones.Single(b => b.name == Links["Head"]).position.y;
+                if (Mathf.Abs(head-__HEAD__) > __HEAD__*.05f)
+                    throw new InvalidOperationException("Check import scale, axes, and head joint height.");
+                Stand(root);
+                Configure(root, face);
+                string dst = AssetDatabase.GenerateUniqueAssetPath(Output + "/__ID__.prefab");
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, dst);
+                if (!prefab) throw new InvalidOperationException("Could not create " + dst);
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                Undo.RegisterCreatedObjectUndo(instance, "Add __ID__ avatar");
+                Selection.activeGameObject = instance;
+                EditorSceneManager.MarkSceneDirty(instance.scene);
+                AssetDatabase.SaveAssets();
+                if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.FrameSelected();
+                Debug.Log("__ID__ | Created " + dst + ". Check VRChat SDK > Builder > Build & Test.", instance);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EditorUtility.DisplayDialog("__ID__", e.Message + "\nSee the Console for details.", "OK");
+            }
+            finally
+            {
+                if (root) UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+    }
+}
+#endif

@@ -1,0 +1,87 @@
+Shader "__ID__/Illustration"
+{
+ Properties
+ {
+  _MainTex ("Paint", 2D) = "white" {}
+  _Ink ("Contour", Color) = (.095,.11,.185,1)
+  _Thickness ("Ink (metres)", Range(0,.004)) = .0022
+  _Relief ("Shade", Range(0,.3)) = .055
+ }
+ SubShader
+ {
+  Tags {"Queue"="Geometry" "RenderType"="Opaque" "VRCFallback"="Unlit"}
+  Pass
+  {
+   Name "Silhouette"
+   Cull Front
+   ZWrite On
+   CGPROGRAM
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma target 3.5
+   #pragma multi_compile_instancing
+   #include "UnityCG.cginc"
+   struct data { float4 vertex:POSITION; float3 normal:NORMAL; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+   struct output { float4 p:SV_POSITION; float enabled:TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+   float _Thickness; fixed4 _Ink;
+   output vert(data v)
+   {
+    output o;
+    UNITY_SETUP_INSTANCE_ID(v);
+    UNITY_INITIALIZE_OUTPUT(output,o);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+    float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+    p+=UnityObjectToWorldNormal(v.normal)*v.color.r*_Thickness;
+    o.p=mul(UNITY_MATRIX_VP,float4(p,1)); o.enabled=v.color.r;
+    return o;
+   }
+   fixed4 frag(output i):SV_Target {clip(i.enabled-.02);return _Ink;}
+   ENDCG
+  }
+  Pass
+  {
+   Name "Paint"
+   Cull Back
+   CGPROGRAM
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma target 3.5
+   #pragma multi_compile_instancing
+   #include "UnityCG.cginc"
+   struct data {float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID};
+   struct output {float4 p:SV_POSITION;float2 uv:TEXCOORD0;float shade:TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO};
+   sampler2D _MainTex; float _Relief; float4 _MainTex_TexelSize;
+   output vert(data v)
+   {
+    output o;
+    UNITY_SETUP_INSTANCE_ID(v);
+    UNITY_INITIALIZE_OUTPUT(output,o);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+    o.p=UnityObjectToClipPos(v.vertex);o.uv=v.uv;
+    o.shade=dot(UnityObjectToWorldNormal(v.normal),normalize(float3(.35,.87,.33)));
+    return o;
+   }
+   fixed4 frag(output i):SV_Target
+   {
+    // Four rotated subpixel samples. Bound the footprint to the padded island.
+    float2 dx = ddx(i.uv);
+    float2 dy = ddy(i.uv);
+    float m = max(dot(dx,dx),dot(dy,dy));
+    float limit = min(1.0, (__FOOTPRINT__ * min(_MainTex_TexelSize.x,_MainTex_TexelSize.y)) * rsqrt(max(m,1.0e-14)));
+    dx *= limit;
+    dy *= limit;
+    float2 a = dx * .125 + dy * .375;
+    float2 b = dx * .375 - dy * .125;
+    float2 gx = dx * .58;
+    float2 gy = dy * .58;
+    half3 albedo = (tex2Dgrad(_MainTex,i.uv-a,gx,gy).rgb
+                  + tex2Dgrad(_MainTex,i.uv+a,gx,gy).rgb
+                  + tex2Dgrad(_MainTex,i.uv-b,gx,gy).rgb
+                  + tex2Dgrad(_MainTex,i.uv+b,gx,gy).rgb) * .25;
+    return fixed4(albedo*lerp(1-_Relief,1,smoothstep(-.15,.05,i.shade)),1);
+   }
+   ENDCG
+  }
+ }
+ Fallback "Unlit/Texture"
+}
