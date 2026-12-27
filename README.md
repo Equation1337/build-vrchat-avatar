@@ -1,0 +1,28 @@
+# VRChat 角色建模与精修
+
+一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 9 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+
+## 开始使用
+
+从 GitHub 选择 **Code → Download ZIP**，解压后保留 [SKILL.md](SKILL.md) 与其同级目录。将包含 SKILL.md 的文件夹命名为 `build-vrchat-avatar`，放入支持本地技能的客户端所读取的技能目录，或在工作区里直接指定这份文件。
+
+示例请求
+
+> 使用 $build-vrchat-avatar 检查我的 Blender 工程。保留已确认的脸型、衣服、左右花纹和站姿，只改善眼睛和毛束的清晰度。给出更新前后的正侧背叠图，再导出 VRChat PC 版并回读检查。
+
+## 按任务选择入口
+
+| 任务 | 文档 | 主要工具 |
+|---|---|---|
+| 造型、分色、毛束与描边 | [建模与材质](references/model-look.md) | cel_material.py |
+| 保形加面、图集、抗锯齿与轮廓比较 | [精修与复测](references/precision.md) | refine_grid.py、atlas_plan.py、compare_masks.py |
+| 骨架、蒙皮和动作 | [骨架与动捕](references/rig-motion.md) | rig_audit.py、fk_take.py |
+| 面捕、校准和形态键 | [面部与口型](references/face.md) | face_take.py、[映射示例](assets/face52.json) |
+| FBX 回读和 Unity 导入包 | [VRChat 交付步骤](references/vrchat.md) | avatar_check.py、prepare_unity.py |
+
+## 运行条件和范围
+
+- Blender 工具在 5.2 环境验证。独立脚本使用 Python 3.10 及以上版本。曲面细分需要 NumPy，轮廓比较还需要 ImageMagick 7。详见 [Blender 操作示例](references/run.md)。
+- 默认 Unity 模板面向 VRChat PC、Humanoid 和单张不透明图集。先将 [snow.json](assets/snow.json) 复制到自己的工程，按实际骨名、网格名、视点、贴图和表情校准。仓库不含角色模型、贴图或 SDK。
+- 建议在工作副本上操作。导出检查会在独立的 Blender 后台进程内清空临时场景并回读 FBX。生成导入包后，在 Unity 运行 **Tools → 角色 ID → Build PC Avatar**。
+- 已用示例工程验证 FBX 回读、站姿重放、归档内容以及两种口型配置的 C# 编译。实际导入、着色器、客户端和设备表现需要在目标环境执行 **Build & Test**。工具不会自动上传角色。
