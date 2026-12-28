@@ -1,0 +1,75 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace AvatarTools.Asset___ID__.Editor
+{
+    public sealed class GazePreview : EditorWindow
+    {
+        static readonly string[] Targets={ __TARGETS__ };
+        static readonly string[] Directions={"Up","Down","Left","Right"};
+        readonly List<Action> restore=new List<Action>();
+        float weight=100f;
+
+        [MenuItem("Tools/__ID__/Preview Linked Gaze")]
+        static void Open(){GetWindow<GazePreview>("__ID__ Gaze");}
+        void ResetPose()
+        {
+            foreach(var item in restore)item();
+            restore.Clear();
+            SceneView.RepaintAll();
+        }
+        void Apply(string direction)
+        {
+            ResetPose();
+            try
+            {
+                var root=Selection.activeGameObject;
+                if(!root || EditorUtility.IsPersistent(root) || !root.scene.isLoaded)
+                    throw new InvalidOperationException("Select the avatar root in the Hierarchy.");
+                var skins=root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach(var n in Targets)
+                {
+                    var skin=skins.Single(o=>o.name==n);
+                    var m=skin.sharedMesh;
+                    bool found=false;
+                    for(int j=0;j<m.blendShapeCount;j++)
+                    {
+                        var key=m.GetBlendShapeName(j).Split('.').Last();
+                        if(!key.StartsWith("eyeLook",StringComparison.Ordinal))continue;
+                        int slot=j;
+                        float old=skin.GetBlendShapeWeight(slot);
+                        restore.Add(()=>{if(skin)skin.SetBlendShapeWeight(slot,old);});
+                        bool use=key=="eyeLook"+direction+"Both";
+                        skin.SetBlendShapeWeight(slot,use?weight:0f);
+                        found|=use;
+                    }
+                    if(!found)throw new InvalidOperationException("Missing "+direction+" on "+n);
+                }
+                SceneView.RepaintAll();
+            }
+            catch(Exception e){ResetPose();Debug.LogException(e);}
+        }
+        void OnGUI()
+        {
+            EditorGUILayout.HelpBox("Select a scene avatar. Choose strength, then click a direction.", MessageType.Info);
+            using(new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                weight=EditorGUILayout.Slider("Strength",weight,0f,100f);
+                GUILayout.BeginHorizontal();
+                foreach(var d in Directions)if(GUILayout.Button(d))Apply(d);
+                GUILayout.EndHorizontal();
+                if(GUILayout.Button("Restore"))ResetPose();
+            }
+        }
+        void Saving(UnityEngine.SceneManagement.Scene scene,string path){ResetPose();}
+        void Play(PlayModeStateChange state){if(state==PlayModeStateChange.ExitingEditMode)ResetPose();}
+        void OnEnable(){EditorSceneManager.sceneSaving+=Saving;EditorApplication.playModeStateChanged+=Play;}
+        void OnDisable(){EditorSceneManager.sceneSaving-=Saving;EditorApplication.playModeStateChanged-=Play;ResetPose();}
+    }
+}
+#endif

@@ -94,6 +94,20 @@ def examine(a,prof,imported,errs):
   n=prof['face_mesh']
   if n not in report['meshes']:fail('cannot find face mesh '+n)
   controlled=set(report['meshes'].get(n,{}).get('shape_motion_max_local',{}))
+ if 'linked_gaze' in prof:
+  try:
+   gaze=runpy.run_path(str(HERE/'linked_gaze.py'))
+   opt=prof['linked_gaze']
+   target=next(obj for obj in meshes if obj.name==prof['face_mesh'])
+   if opt.get('eye_meshes'):
+    report['linked_gaze']=gaze['audit_spheres'](meshes,rig,target,opt,imported)
+   else:
+    report['linked_gaze']=gaze['audit_gaze'](target,eye_bones=opt.get('eye_bones'),
+      vertical=opt.get('up',[0,0,1]),left=opt.get('left',[1,0,0]))
+   if prof.get('face_tracking') and any(prof.get('tracking_overrides',{}).get(k)!=v
+       for k,v in gaze['MAPPING'].items()):fail('incomplete paired gaze mapping')
+  except (KeyError, ValueError, StopIteration, TypeError, AttributeError) as e:
+   fail('linked gaze: '+str(e))
  need=set(prof.get('visemes',[])) | set(prof.get('required_shapes',[]))
  if prof.get('arkit52'):need.update(json.loads((HERE.parent/'assets/face52.json').read_text('utf8')))
  if need-controlled:fail('missing facial channels '+str(sorted(need-controlled)))
@@ -186,9 +200,14 @@ def export(a,p,rig,meshes):
   raise ValueError('Provide a clean deform rig without live constraints/actions')
  for b in rig.pose.bones:b.matrix_basis=Matrix.Identity(4)
  bpy.context.view_layer.update();bpy.ops.object.select_all(action='DESELECT')
- for o in [rig,*meshes]:o.select_set(True)
+ markers=[]
+ for name in p.get('linked_gaze',{}).get('pivots',[]):
+  obj=bpy.data.objects.get(name)
+  if not obj or obj.type!='EMPTY' or obj.parent!=rig:raise ValueError('Missing locator '+name)
+  markers.append(obj)
+ for o in [rig,*meshes,*markers]:o.select_set(True)
  bpy.context.view_layer.objects.active=rig
- bpy.ops.export_scene.fbx(filepath=str(a.export.resolve()),use_selection=True,object_types={'ARMATURE','MESH'},
+ bpy.ops.export_scene.fbx(filepath=str(a.export.resolve()),use_selection=True,object_types={'ARMATURE','MESH','EMPTY'},
   apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',use_space_transform=True,bake_space_transform=False,
   use_mesh_modifiers=False,mesh_smooth_type='OFF',colors_type='LINEAR',use_armature_deform_only=False,
   add_leaf_bones=False,primary_bone_axis='Y',secondary_bone_axis='X',armature_nodetype='NULL',

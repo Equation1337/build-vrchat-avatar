@@ -43,3 +43,30 @@ assets/face52.json 提供 52 个常见 ARKit 名称的同名映射起点，目�
 分别输出左右单眨、双眨、视线上移同时闭眼、侧倾同时笑和张嘴、闭唇微笑、手遮脸再移开。逐帧检查眼白泄漏、瞳孔闪现、牙穿唇、视线跳变、眉毛漂移、嘴角滞后与中性回零。实时端需要在目标设备再次看遮挡恢复和延迟。
 
 [Apple 面部系数定义](https://developer.apple.com/documentation/arkit/arfaceanchor/blendshapelocation) · [Apple 面部跟踪](https://developer.apple.com/documentation/ARKit/tracking-and-visualizing-faces) · [VRChat Avatar 组件](https://creators.vrchat.com/avatars/avatar-components/)
+
+## 双眼联动
+
+先检查睁眼时的正视、侧视和斜视。贴在脸上的整片眼睛即使会眨眼，也可能没有可转动的结构。眼球需要独立时，在眼窝内放置左右各一只闭合球体，给虹膜分配独立 UV 区域。每只球体的原点、眼骨头部和球形空物体位于同一球心。眼骨挂在头骨下，空物体随同侧骨骼，球体以权重 1 绑定对应眼骨。眼睑跟随脸部，闭眼时用眼睑遮住球体。
+
+| 角色视线 | SDK 输入 | 共同输出 |
+|---|---|---|
+| 向上 | EyeLookUpLeft、EyeLookUpRight | eyeLookUpBoth |
+| 向下 | EyeLookDownLeft、EyeLookDownRight | eyeLookDownBoth |
+| 向左 | EyeLookOutLeft、EyeLookInRight | eyeLookLeftBoth |
+| 向右 | EyeLookInLeft、EyeLookOutRight | eyeLookRightBoth |
+
+每个方向只有一个联动权重。两侧输入同时到达时用共享映射，外部驱动可取两侧最大值，避免相加。单眼兼容键用于独立动画。左右眨眼保持分离。眼骨与视线形态键选择一个驱动来源。标准单眼键的 In 是朝鼻梁。
+
+### 旧版单一脸网格
+
+若已有八个相对视线键，用下列命令在新文件合成缺少的联动键。默认 Blender 世界坐标上为 +Z、角色左为 +X。轴向不同用 --up 和 --left 明确指定。只检查时去掉 --output。保留经过手调的合格联动键。没有单眼视线位移、顶点重叠、方向错误或只会眨眼时先修网格。合成命令不会凭空制造球体。
+
+```powershell
+& $bl -b "$job/source.blend" --python-exit-code 1 -P "$skill/scripts/linked_gaze.py" -- --mesh Face --output "$job/linked.blend" --report "$job/gaze.json"
+```
+
+### 独立双球
+
+按 assets/snow.json 配置 linked_gaze。eye_meshes、eye_bones、pivots 分别为按角色左、右顺序给出的两个对象、两根骨和两个定位空物体。示例采用完整球体旋转形态键，脸部有同名眼睑修正。每个球都需要四个联动键和对应的四个单眼键。Blender 可用单属性驱动器同步权重。FBX 不传递这种驱动器，需在 Unity 登记全部接收网格。
+
+avatar_check.py 在源文件和回读时核验封闭球面、中心半径、刚性蒙皮、四向运动和单眼对应关系。源场景还检查定位空物体。额外执行逐骨隔离测试，验证一侧转动时另一侧和面部保持不动。分别测 0、0.5、1 权重，叠加眨眼、斜视和微笑，检查眼角漏白、穿模和视线反向。自定义非球面眼睛应另定半径和运动标准。

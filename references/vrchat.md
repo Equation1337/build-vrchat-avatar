@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Inspect the configuration and file hashes' }
 - 示例 70000 是该次 PC 版制作预算。新项目按实测设备与目标等级选预算。多个对象可指定 `--rig RigName --mesh Body --mesh Face`，每个蒙皮件都要列出，包括衣装。脚本不携带静态附件和其他对象，需另行处理并核对完整性。
 - 只查源时去掉 `--export`，只查现成 FBX 用 `& $bl -b --factory-startup --python-exit-code 1 -P "$skill/scripts/avatar_check.py" -- --fbx "$job/PC.fbx" --report "$job/readback.json"`。可选 `--profile`。检查范围为网格数据层，修改器生成的几何需在副本单独评估。单独回读不生成可打包凭据。
 - 检查网格、三角面、UV 存在和数值、骨骼父链、每点最多四个变形权重、权重和、形态键名和非零幅度。查看 errors、warnings、网格记录、未配对项和图像摘要。回读比较不保证形变方向正确。未通过时保留诊断，修复后换输出文件名复测。资源包仅接受同一份配置、FBX、PNG 和成功的双向检查报告。
-- `assets/Avatar.cs.in`、`Cel.shader.in`、`importers.json` 同步生成 Assets 目录与 .unitypackage。选择其中一种导入，避免重复。生成器验证归档条目和内容，Prefab 由 Unity 菜单创建。
+- `assets/Avatar.cs.in`、`Cel.shader.in`、`importers.json` 同步生成 Assets 目录、可解压的 -Assets.zip 和 .unitypackage。选择其中一种导入，避免重复。生成器验证归档条目和内容，Prefab 由 Unity 菜单创建。
 
 ## Unity 与设备验收
 
@@ -56,3 +56,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Inspect the configuration and file hashes' }
 3. 看未映射和多对一警告。按当前 SDK 的 Unified Expressions 语义逐项校准，复核 useAllTrackingKeys 的输入覆盖。试左右闭眼、上下视线、眉、笑、鼓腮、闭唇、张嘴、舌和全部口型。检查断开输入时语音接管，避免眼睑、注视或下颌重复驱动。只有形态键或 CSV 演示时标明实际设备还未验收。
 4. 按需要另配耳尾、衣摆的 PhysBones、碰撞体、换装、表情菜单、参数和 FX。模板不自动生成这些组件。检查急转、屈膝、握拳、抬手摸脸、低头和第一人称穿插。
 5. 查看 SDK 实际统计和日志，包括总三角面、材质、骨数、纹理内存、物理、包大小。检查降级材质、近远闪边与双眼显示。运行 VRChat SDK → Builder → Build & Test，分别记录桌面、头显、全身和面捕设备的实测范围。不具备 Unity 时交付导入资源与明确待验项。
+
+## 导入无反应与眼动预览
+
+1. 将生成目录中的 -Assets.zip 解压，合并到含 Assets、Packages、ProjectSettings 的项目根目录。避免 Assets/Assets。或用 Assets → Import Package → Custom Package 选 .unitypackage。两种格式的每项内容与 .meta 都经过比对。复用旧项目时先检查目录和 GUID 冲突。
+2. 等 Unity 编译结束。缺少菜单时先看 Console 第一条红错，确认 SDK 版本、Editor 目录和项目类型。在 Tools → 配置 ID → Build PC Avatar 创建实例，旧预制体不会自行更新。
+3. 启用 linked_gaze 后可在场景选中角色根对象，在 Tools → 配置 ID → Preview Linked Gaze 设定强度并点四个方向。窗口会同步脸和两个球体上的同名形态键，关窗、保存场景或退出编辑模式时恢复。这个面板仅检查形态键。
+4. 通用模板使用原生 FaceTracking。检查 Face Tracking Meshes 同时包含脸和两眼。采用 BoneRotation 时应校准两侧眼骨的中性、上下、左右本地四元数，并移除重复的视线形态键映射，保留独立眨眼。单一网格方案可省略 eye_meshes 和 pivots。项目不需要联动检查时删除 linked_gaze，并同步修改示例的骨名、required_shapes 和 tracking_overrides。
+5. 预览完成后仍须检查 SDK Builder 和客户端 Build & Test。高精度项目可省略示例 --budget。实际三角面数、内存和客户端性能等级分别报告。

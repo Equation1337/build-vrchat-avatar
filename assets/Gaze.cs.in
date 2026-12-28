@@ -1,0 +1,20 @@
+var globeNames=new string[]{ __MESHES__ };
+            var eyeBones=new string[]{ __BONES__ };
+            var transforms=root.GetComponentsInChildren<Transform>(true);
+            var skins=root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for(int j=0;j<2;j++)
+            {
+                var globe=skins.Single(o=>o.name==globeNames[j]);
+                var bone=transforms.Single(o=>o.name==eyeBones[j]);
+                if (!globe.bones.Contains(bone))
+                    throw new InvalidOperationException("Unskinned eye: "+globe.name);
+                foreach(var path in new[]{"Up","Down","Left","Right"})
+                {
+                    var key="eyeLook"+path+"Both";
+                    if (Shape(globe.sharedMesh,key)!=Shape(face.sharedMesh,key))
+                        throw new InvalidOperationException("Unify imported shape prefixes for "+key);
+                }
+                trackingMeshes.Add(globe);
+                if(j==0)eye.leftEye=bone;
+                else eye.rightEye=bone;
+            }

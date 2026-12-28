@@ -1,5 +1,5 @@
 """Create a desktop Unity import kit from a matching Blender round-trip receipt. No Unity launch."""
-import argparse, hashlib, io, json, math, re, struct, tarfile, uuid
+import argparse, hashlib, io, json, math, re, struct, tarfile, uuid, zipfile
 from pathlib import Path
 ASSETS=Path(__file__).resolve().parent.parent/'assets'
 def read(p):return json.loads(p.read_text('utf-8-sig'))
@@ -82,6 +82,17 @@ def prepare(a):
     v=dict(ID=ident,SIZE=str(size),FOOTPRINT=num(pad*.875),HEAD=num(p['head_y']),VIEW=vector(p['view']),
            STAND=standing(p,r),BONES=pairs(bones),FACE=quoted(p['face_mesh']),OVERRIDES=pairs(over),
            REQUIRED=strings(sorted(need)),PHONES=strings(p['visemes']))
+    gaze=p.get('linked_gaze')
+    v['GAZE']=''
+    if gaze:
+        check(track and r['roundtrip'].get('linked_gaze'),'Missing paired eye audit or native tracking')
+        meshes=gaze.get('eye_meshes',[])
+        if meshes:
+            bones=gaze['eye_bones']
+            check(len(meshes)==2 and len(bones)==2 and set(meshes)==set(r['roundtrip']['linked_gaze']),
+                  'Expected two independently verified eyeballs')
+            check(bones==[p['bones'][k] for k in ('LeftEye','RightEye')],'Eye order or bone mapping mismatch')
+            v['GAZE']=render('Gaze.cs.in',dict(MESHES=strings(meshes),BONES=strings(bones)))
     script=render('Avatar.cs.in',v)
     if not track:
         script=script[:script.index('            // BEGIN TRACKING')]+'''            d.lipSync=VRC_AvatarDescriptor.LipSyncStyle.VisemeBlendShape;
@@ -93,6 +104,9 @@ def prepare(a):
     data={base:None,base+'/Editor':None,base+'/Editor/BuildAvatar.cs':script.encode(),
           base+'/'+ident+'.fbx':a.fbx.read_bytes(),base+'/'+ident+'.png':raw,
           base+'/'+ident+'Cel.shader':render('Cel.shader.in',v).encode()}
+    if gaze:
+        data[base+'/Editor/GazePreview.cs']=render('GazePreview.cs.in',dict(
+            ID=ident,TARGETS=strings([p['face_mesh']]+gaze.get('eye_meshes',[])))).encode()
     importers=read(ASSETS/'importers.json')
     records={}
     out=a.out
@@ -115,6 +129,20 @@ def prepare(a):
     with tarfile.open(target,'r:gz') as tar:
         check(set(tar.getnames())==records.keys(),'Wrong asset set')
         for k,blob in records.items():check(tar.extractfile(k).read()==blob,'Invalid '+k)
+    fallback=out/(ident+'-Assets.zip')
+    with zipfile.ZipFile(fallback,'x',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+        for path in sorted((out/'Assets').rglob('*')):
+            if path.is_file():z.write(path,path.relative_to(out).as_posix())
+    with zipfile.ZipFile(fallback) as z:
+        actual={name:z.read(name) for name in z.namelist()}
+        expected={}
+        for key,val in records.items():
+            if key.endswith('/pathname'):
+                prefix=key[:-8];path=val.decode()
+                expected[path+'.meta']=records[prefix+'asset.meta']
+                if prefix+'asset' in records:expected[path]=records[prefix+'asset']
+        check(expected==actual and z.testzip() is None,'Fallback ZIP mismatch')
+    print('Assets fallback:',fallback,'SHA256',digest(fallback))
     print('Archive verified:',target,'SHA256',digest(target))
     print('In a clean VRChat PC avatar project run Tools/'+ident+'/Build PC Avatar; inspect and Build & Test.')
 if __name__=='__main__':

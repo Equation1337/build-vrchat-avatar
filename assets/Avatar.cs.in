@@ -167,10 +167,12 @@ namespace AvatarTools.Asset___ID__.Editor
             var eye=d.customEyeLookSettings;
             eye.eyelidType=VRCAvatarDescriptor.EyelidType.FaceTracking;
             eye.eyeGazeMode=VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.FaceTracking;
-            d.customEyeLookSettings=eye;
             d.enableFaceTracking=true;
             d.useAllTrackingKeys=true;
-            d.faceTrackingMeshes=new List<SkinnedMeshRenderer>{face};
+            var trackingMeshes=new List<SkinnedMeshRenderer>{face};
+            __GAZE__
+            d.customEyeLookSettings=eye;
+            d.faceTrackingMeshes=trackingMeshes;
             d.lipSync=VRC_AvatarDescriptor.LipSyncStyle.VisemeBlendShapeFaceTracking;
 
             int count=(int)VRCAvatarDescriptor.FaceTrackingKey.Max;

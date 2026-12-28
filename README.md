@@ -1,6 +1,14 @@
 # VRChat 角色建模与精修
 
-一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 9 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 10 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+
+## R5 精修与眼动
+
+新增独立球形眼球检查、球心空物体核验、上下左右双眼联动键、Unity 同步预览和可直接解压的 Assets ZIP。附带手爪、足底肉垫与直尾对称的造型和弯曲检查方法。
+
+- [旧模型合成双眼键与独立眼球配置](references/face.md#双眼联动)
+- [掌垫、趾节和尾部](references/model-look.md#爪垫与尾部)
+- [导入无反应与眼动预览](references/vrchat.md#导入无反应与眼动预览)
 
 ## 开始使用
 

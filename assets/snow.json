@@ -65,13 +65,28 @@
     "RightRingDistal": "RingDistal.R",
     "RightLittleProximal": "LittleProximal.R",
     "RightLittleIntermediate": "LittleIntermediate.R",
-    "RightLittleDistal": "LittleDistal.R"
+    "RightLittleDistal": "LittleDistal.R",
+    "LeftEye": "Eye.L",
+    "RightEye": "Eye.R"
   },
   "arkit52": true,
   "face_tracking": true,
-  "tracking_overrides": {},
+  "tracking_overrides": {
+    "EyeLookUpLeft": "eyeLookUpBoth",
+    "EyeLookUpRight": "eyeLookUpBoth",
+    "EyeLookDownLeft": "eyeLookDownBoth",
+    "EyeLookDownRight": "eyeLookDownBoth",
+    "EyeLookOutLeft": "eyeLookLeftBoth",
+    "EyeLookInRight": "eyeLookLeftBoth",
+    "EyeLookInLeft": "eyeLookRightBoth",
+    "EyeLookOutRight": "eyeLookRightBoth"
+  },
   "required_shapes": [
-    "Blink"
+    "Blink",
+    "eyeLookUpBoth",
+    "eyeLookDownBoth",
+    "eyeLookLeftBoth",
+    "eyeLookRightBoth"
   ],
   "allow_static": [
     "vrc.v_sil"
@@ -94,5 +109,29 @@
     "vrc.v_ou"
   ],
   "head_y": 1.402,
-  "stand_from_pose": true
+  "stand_from_pose": true,
+  "linked_gaze": {
+    "eye_bones": [
+      "Eye.L",
+      "Eye.R"
+    ],
+    "up": [
+      0,
+      0,
+      1
+    ],
+    "left": [
+      1,
+      0,
+      0
+    ],
+    "eye_meshes": [
+      "Eyeball.L",
+      "Eyeball.R"
+    ],
+    "pivots": [
+      "EyePivot.L",
+      "EyePivot.R"
+    ]
+  }
 }
