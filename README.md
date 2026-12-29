@@ -1,6 +1,10 @@
 # VRChat 角色建模与精修
 
-一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 10 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 11 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+
+## R7.1 毛发与物理
+
+补充布纹与抗锯齿、毛量与尾尖收束、腕踝去环状毛边、骨链惯性与碰撞。新脚本 [check_dynamics.py](scripts/check_dynamics.py) 可在 Blender 逐根转动指定链，检查网格响应、骨链重叠及归位偏移。[使用说明与测试边界](references/fur-dynamics.md) 包含三维源文件和 Unity 运行时的分步验收方法。
 
 ## R5 精修与眼动
 
