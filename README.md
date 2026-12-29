@@ -1,6 +1,10 @@
 # VRChat 角色建模与精修
 
-一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 11 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 12 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+
+## 眼动回归与跨端交接
+
+按[返工定位与跨端交接](references/production-baseline.md)检查肘腕、掌根与三渲二的投影基线。使用 [check_eye_reports.py](scripts/check_eye_reports.py) 复核已有逐眼四方向测量、联动键终点和 FBX 回读报告。需要分别准备导出报告和逐眼测量，设备面捕另验。
 
 ## R7.1 毛发与物理
 
