@@ -70,6 +70,12 @@ def prepare(a):
     check(raw[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',raw[16:24])==(size,size),'Need matching square PNG')
     check(p.get('single_atlas') and p.get('ink_group'),'Kit needs one atlas and a dedicated outline group')
     check(all('Ink' in m['colors'] for m in r['roundtrip']['meshes'].values()),'FBX outline data missing')
+    layered=getattr(a,'layered_ink',False)
+    if layered:
+        errors=r.get('ink_corner_error',{})
+        check(set(errors)==set(r['roundtrip']['meshes']) and errors and
+              all(type(e) in (float,int) and 0<=e<=1e-5 for e in errors.values()),
+              'Layered shading needs linear Ink verified by avatar_check --preserve-ink')
     check(len(p['visemes'])==15 and len(set(p['visemes']))==15,'Expected 15 different visemes in SDK order')
     bones=p['bones'];track=p['face_tracking'];over=p.get('tracking_overrides',{})
     required=['Hips','Spine','Chest','Neck','Head']+[s+k for s in ('Left','Right') for k in ('UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot')]
@@ -79,7 +85,7 @@ def prepare(a):
     need=set(p.get('required_shapes',[])) | {v for v in over.values() if v}
     if p.get('arkit52'):need.update(read(ASSETS/'face52.json'))
     check(need<=r['roundtrip']['meshes'][p['face_mesh']]['shape_motion_max_local'].keys(),'Unknown expression target')
-    v=dict(ID=ident,SIZE=str(size),FOOTPRINT=num(pad*.875),HEAD=num(p['head_y']),VIEW=vector(p['view']),
+    v=dict(ID=ident,SIZE=str(size),FOOTPRINT=format(pad*(.65625 if layered else .875),'.6f'),HEAD=num(p['head_y']),VIEW=vector(p['view']),
            STAND=standing(p,r),BONES=pairs(bones),FACE=quoted(p['face_mesh']),OVERRIDES=pairs(over),
            REQUIRED=strings(sorted(need)),PHONES=strings(p['visemes']))
     gaze=p.get('linked_gaze')
@@ -103,7 +109,7 @@ def prepare(a):
     base='Assets/'+ident
     data={base:None,base+'/Editor':None,base+'/Editor/BuildAvatar.cs':script.encode(),
           base+'/'+ident+'.fbx':a.fbx.read_bytes(),base+'/'+ident+'.png':raw,
-          base+'/'+ident+'Cel.shader':render('Cel.shader.in',v).encode()}
+          base+'/'+ident+'Cel.shader':render('LayeredCel.shader.in' if layered else 'Cel.shader.in',v).encode()}
     if gaze:
         data[base+'/Editor/GazePreview.cs']=render('GazePreview.cs.in',dict(
             ID=ident,TARGETS=strings([p['face_mesh']]+gaze.get('eye_meshes',[])))).encode()
@@ -148,4 +154,5 @@ def prepare(a):
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     for n in ('profile','report','fbx','atlas','out'):ap.add_argument('--'+n,required=True,type=Path)
+    ap.add_argument('--layered-ink',action='store_true',help='Use authored RGB masks with the eight-sample opaque desktop shader')
     prepare(ap.parse_args())

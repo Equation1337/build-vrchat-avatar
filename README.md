@@ -1,6 +1,12 @@
 # VRChat 角色建模与精修
 
-一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 12 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+一套从角色设定到 VRChat PC 导入包的中文 Skill。适合已有三视图、Blender 模型或 FBX 的角色项目。随附 13 个脚本、材质和 Unity 编辑器模板，以及一份可替换的 Snow 示例配置。
+
+## R8 分层尾巴、腕踝收口与顶点色
+
+- [分层尾巴与腕踝处理](references/layered-tail.md)从连续底层开始，按截面调整蓬松度，再做交错宽毛簇和连续环纹。移除饰毛时同步排查残留权重和物理引用。
+- 在独立 Blender 后台进程用 [check_plume.py](scripts/check_plume.py) 对源文件和 FBX 分别检查直尾的静止中线、镜像顶点、宽度曲线、连续蒙皮和指定废弃名称。仅适用于独立网格、全权重来自一条直链、以骨架局部 X=0 为镜面的尾巴。动态回正需另测。
+- 按[多通道顶点色流程](references/vrchat.md#保留多通道顶点色)给导出脚本加 `--preserve-ink`，逐面角比较线性颜色。确认 RGB 分别为描边、光照可见度和漫反射起伏后，打包时可选 `--layered-ink` 使用[八点采样材质](assets/LayeredCel.shader.in)。原有单通道流程仍可用。通用模板不包含角色专用物理配置。
 
 ## 眼动回归与跨端交接
 
@@ -32,6 +38,7 @@
 |---|---|---|
 | 造型、分色、毛束与描边 | [建模与材质](references/model-look.md) | cel_material.py |
 | 保形加面、图集、抗锯齿与轮廓比较 | [精修与复测](references/precision.md) | refine_grid.py、atlas_plan.py、compare_masks.py |
+| 分层直尾、腕踝、摆动复位 | [造型与拓扑](references/layered-tail.md)和[物理验收](references/fur-dynamics.md) | check_plume.py、check_dynamics.py |
 | 骨架、蒙皮和动作 | [骨架与动捕](references/rig-motion.md) | rig_audit.py、fk_take.py |
 | 面捕、校准和形态键 | [面部与口型](references/face.md) | face_take.py、[映射示例](assets/face52.json) |
 | FBX 回读和 Unity 导入包 | [VRChat 交付步骤](references/vrchat.md) | avatar_check.py、prepare_unity.py |

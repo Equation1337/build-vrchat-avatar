@@ -1,6 +1,6 @@
 ---
 name: build-vrchat-avatar
-description: 用 Blender 从三视图、双视图、色卡或现有工程制作、精修与验收 VRChat Avatar。适用于 Snow、兽人、Kemono、赛璐璐三渲二、自然站姿、保持轮廓加面、8K 贴图与抗锯齿、Humanoid 绑定、动捕面捕、Unity 导入和 FBX 回读。也用于独立眼球与眼骨、四向联动、只能眨眼、爪垫和掌腕接缝、肘部轮廓、直尾与短绒、毛发物理、布料质感、PhysBones 回正和向 Live2D 拆层交接。
+description: 用 Blender 从三视图、双视图、色卡或现有工程制作、精修与验收 VRChat Avatar。适用于 Snow、兽人、Kemono、赛璐璐三渲二、自然站姿、保持轮廓加面、8K 贴图与抗锯齿、Humanoid 绑定、动捕面捕、Unity 导入和 FBX 回读。也用于独立眼球与眼骨、四向联动、只能眨眼、爪垫和掌腕接缝、肘部轮廓、直尾像棒槌、尾巴缺层次或锯齿、腕踝毛圈、毛簇蒙皮与物理、顶点色回读、布料质感、PhysBones 回正和向 Live2D 拆层交接。
 ---
 
 # VRChat 角色建模与精修
@@ -17,7 +17,9 @@ description: 用 Blender 从三视图、双视图、色卡或现有工程制作�
 
 ## 毛发、布料与物理
 
-- 遇到毛发像硬棒、手脚腕出现一圈毛瓣、衣服塑料感或动作时毛束僵硬，按[毛流与骨链检查](references/fur-dynamics.md)处理。优先修剪影与过渡，清除旧顶点色和烘焙阴影，保存同角度近景。
+- 尾巴像棒槌、毛太多仍显平、腕踝返工或复查直尾时，先读[分层尾巴与干净腕踝](references/layered-tail.md)。先关毛验体积，后看分层与条纹。以确认图为准，分别检查连续底层、宽弧毛簇和腕踝收口。满足条件的独立直尾用 `scripts/check_plume.py` 对源文件与导出件分别检查镜像、宽度、连续权重和废弃组。
+- 已有线性 Ink 顶点色的项目按[导出与着色](references/vrchat.md#保留多通道顶点色)选择 `--preserve-ink`。确认通道语义后可用 `--layered-ink` 打包。先验证现有组件，保留项目定制的眼动与物理。
+- 遇到毛发像硬棒、手脚腕出现一圈毛瓣、衣服塑料感或动作时毛束僵硬，按[毛流与骨链检查](references/fur-dynamics.md)处理。优先修剪影与过渡，仅清除被移除部件留下的顶点色与烘焙阴影，保存同角度近景。
 - 在干净副本对简单物理链运行 scripts/check_dynamics.py。分别记录站姿对齐、逐骨位移、复位、FBX 回读和 SDK 场景实测。高精度优先时保留母版，不擅自降面。压缩、上传和性能等级以目标 SDK 实测为准。
 - 转成 Live2D 时从验收过的站姿出分层正交渲染，拆开眉眼口和可摆动部位，保留下层的完整遮挡区域。三维骨骼与引擎物理须在二维端重新绑定。
 
@@ -42,7 +44,7 @@ description: 用 Blender 从三视图、双视图、色卡或现有工程制作�
 
 - [Blender 操作示例](references/run.md)包含 `scripts/cel_material.py`、`rig_audit.py`、`face_take.py`、`fk_take.py` 的入口。`assets/face52.json` 是通道起点，`face_demo.csv` 是合成小样。[动作案例](references/studies.md)仅在需要补充表演姿势或分析视频时加载。
 - `scripts/refine_grid.py` 用于有序曲面，`atlas_plan.py` 分配图集，`compare_masks.py` 计算轮廓差和叠图。`scripts/avatar_check.py` 在独立 Blender 后台进程检查并可导出，`prepare_unity.py` 为单图集 PC 项目生成资源包。按对应文档运行，不在用户工作区执行清场操作。
-- `assets/snow.json` 仅示范 Snow 8K 的测量、命名和姿势。复制到项目再校准。随附工具不包含用户角色网格或贴图。不要把案例面数、脸型、配色或键数当成通用要求。
+- `assets/snow.json` 仅示范 Snow 8K 的测量、命名和姿势，物理和外观另按工程核对。复制到项目再校准。随附工具不包含用户角色网格或贴图。不要把案例面数、脸型、配色或键数当成通用要求。
 
 ## 交付与证据
 

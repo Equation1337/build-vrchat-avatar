@@ -18,6 +18,7 @@ def args():
  p.add_argument('--mesh',action='append')
  p.add_argument('--atlas',type=Path)
  p.add_argument('--packed',action='store_true')
+ p.add_argument('--preserve-ink',action='store_true',help='Keep an authored linear POINT FLOAT_COLOR Ink layer and compare every corner on export.')
  p.add_argument('--aa-copy',type=Path)
  p.add_argument('--samples',type=int,default=64)
  p.add_argument('--width',type=int,default=4096)
@@ -26,9 +27,9 @@ def sha(data):return hashlib.sha256(data).hexdigest()
 def fresh(p):
  if p.exists():raise ValueError('Choose an unused output path: '+str(p))
  p.parent.mkdir(parents=True,exist_ok=True)
-def load_fbx(f):
+def load_fbx(f,linear=False):
  bpy.ops.wm.read_factory_settings(use_empty=True)
- bpy.ops.import_scene.fbx(filepath=str(f.resolve()),use_anim=False,ignore_leaf_bones=False)
+ bpy.ops.import_scene.fbx(filepath=str(f.resolve()),colors_type="LINEAR" if linear else "SRGB",use_anim=False,ignore_leaf_bones=False)
 def choose(a,imported):
  objs=list(bpy.context.scene.objects)
  rigs=[o for o in objs if o.type=='ARMATURE' and (imported or not a.rig or o.name==a.rig)]
@@ -39,6 +40,26 @@ def choose(a,imported):
 def coords(seq):
  arr=np.empty(3*len(seq),dtype=np.float32);seq.foreach_get('co',arr)
  return arr.reshape(-1,3)
+def linear_ink(o, imported=False):
+ d=o.data
+ if list(d.color_attributes.keys())!=['Ink']:
+  raise ValueError(o.name+' expected just one Ink color layer, preserve other layers with a custom profile')
+ c=d.color_attributes['Ink']
+ if not imported and (c.domain!='POINT' or c.data_type!='FLOAT_COLOR'):
+  raise ValueError(o.name+' need POINT FLOAT_COLOR Ink on source')
+ if c.domain not in ('POINT','CORNER') or not len(c.data):
+  raise ValueError(o.name+' unsupported or empty Ink')
+ values=np.empty(len(c.data)*4,'f')
+ c.data.foreach_get('color',values)
+ if not np.isfinite(values).all() or values.min() < -1e-6 or values.max() > 1.000001:
+  raise ValueError(o.name+' invalid linear Ink range')
+ rgba=values.reshape(-1,4)
+ if c.domain=='POINT':
+  indices=np.empty(len(d.loops),'i')
+  d.loops.foreach_get('vertex_index',indices)
+  rgba=rgba[indices]
+ if not len(rgba):raise ValueError(o.name+' Ink has no face corners')
+ return rgba
 def examine(a,prof,imported,errs):
  rig,meshes=choose(a,imported)
  parents={b.name:(b.parent.name if b.parent else None) for b in rig.data.bones}
@@ -77,6 +98,9 @@ def examine(a,prof,imported,errs):
     shape[key.name]=amp;allshapes.add(key.name)
   rec={'triangles':tri,'vertices':len(v),'shape_motion_max_local':shape,'skin':r,
        'modifiers':[m.name for m in o.modifiers],'colors':list(d.color_attributes.keys())}
+  if a.preserve_ink:
+   ink=linear_ink(o,imported)
+   rec['ink_range']=[ink.min(0).tolist(),ink.max(0).tolist()]
   report['meshes'][n]=rec;report['triangles']+=tri
   if len(v) and np.isfinite(v).all() and np.isfinite(np.array(o.matrix_world)).all():
    mat=np.asarray(o.matrix_world)
@@ -186,12 +210,17 @@ def export(a,p,rig,meshes):
   g=p.get('ink_group')
   if g:
    if g not in o.vertex_groups:raise ValueError('missing outline mask '+g)
-   if o.data.color_attributes:raise ValueError('preserve existing color layers; adapt export explicitly')
-   group=o.vertex_groups[g];vals=[]
-   for v in o.data.vertices:
-    s=next((a.weight for a in v.groups if a.group==group.index),0.0);vals.extend([s,s,s,1.])
-   c=o.data.color_attributes.new(name='Ink',domain='POINT',type='BYTE_COLOR')
-   c.data.foreach_set('color',vals);o.data.color_attributes.active_color=c
+   if g in rig.data.bones:raise ValueError('outline mask would remove a bone group '+g)
+   group=o.vertex_groups[g]
+   if a.preserve_ink:
+    o.data.color_attributes.active_color=o.data.color_attributes['Ink']
+   else:
+    if o.data.color_attributes:raise ValueError('preserve existing color layers; use --preserve-ink for authored Ink or adapt export explicitly')
+    vals=[]
+    for v in o.data.vertices:
+     s=next((a.weight for a in v.groups if a.group==group.index),0.0);vals.extend([s,s,s,1.])
+    c=o.data.color_attributes.new(name='Ink',domain='POINT',type='BYTE_COLOR')
+    c.data.foreach_set('color',vals);o.data.color_attributes.active_color=c
    o.vertex_groups.remove(group)
   if p.get('single_atlas'):
    if any(poly.material_index for poly in o.data.polygons):raise ValueError('multiple active materials on '+o.name)
@@ -235,7 +264,7 @@ def main():
  if a.report.suffix.lower()!='.json':raise ValueError('Use a .json report')
  errs=[];out={'errors':errs,'version':bpy.app.version_string,'profile_sha256':sha(a.profile.read_bytes()) if a.profile else None,'atlas_sha256':sha(a.atlas.read_bytes()) if a.atlas else None}
  try:
-  if a.fbx:load_fbx(a.fbx)
+  if a.fbx:load_fbx(a.fbx,a.preserve_ink)
   src,rig,meshes=examine(a,prof,bool(a.fbx),errs)
   out['input']=src
   if a.aa_copy and not errs:
@@ -253,9 +282,21 @@ def main():
     out['stand_rotations']=arm_pose(prof,rig)
     out['pose_frame']=bpy.context.scene.frame_current
     original=snapshot(rig,meshes)
-   export(a,prof,rig,meshes);load_fbx(a.export)
+   if a.preserve_ink:colors={o.name:linear_ink(o) for o in meshes}
+   export(a,prof,rig,meshes);load_fbx(a.export,a.preserve_ink)
    out['roundtrip'],rig2,meshes2=examine(a,prof,True,errs)
    compare(src,out['roundtrip'],errs)
+   if a.preserve_ink:
+    out['ink_corner_error']={}
+    for obj in meshes2:
+     before=colors.get(obj.name)
+     after=linear_ink(obj,True)
+     if before is None or after.shape!=before.shape:
+      errs.append(obj.name+' Ink corner layout changed')
+      continue
+     error=float(np.max(np.abs(before-after)))
+     out['ink_corner_error'][obj.name]=error
+     if error>1e-5:errs.append(obj.name+' Ink values or corner order changed: '+str(error))
    if 'stand_rotations' in out and not errs:
     replay(out['stand_rotations'],rig2)
     out['blender_replay']=check_pose(original,snapshot(rig2,meshes2),errs)
